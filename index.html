@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Chilly 🌶️ Earning</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <!-- Monetag SDK -->
+    <script src='//libtl.com/sdk.js' data-zone='10661069' data-sdk='show_10661069'></script>
+    <script src='//libtl.com/sdk.js' data-zone='10663163' data-sdk='show_10663163'></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #0F0A1E; color: white; -webkit-tap-highlight-color: transparent; }
+        .nav-blur { background: rgba(26, 20, 45, 0.8); backdrop-filter: blur(20px); }
+        .card-bg { background: #1A142D; border: 1px solid rgba(255,255,255,0.05); }
+        .btn-primary { background: linear-gradient(135deg, #8B5CF6 0%, #6366F1 100%); transition: all 0.2s; }
+        .btn-primary:active { transform: scale(0.95); }
+        .loader { border-top-color: #8B5CF6; animation: spinner 1.5s linear infinite; }
+        @keyframes spinner { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col max-w-md mx-auto">
+
+    <!-- App Container -->
+    <div id="app" class="flex-1 flex flex-col pb-24">
+        <!-- Header -->
+        <div class="p-4 flex items-center gap-3 border-b border-white/5">
+            <div id="user-avatar" class="w-12 h-12 rounded-full border-2 border-purple-500 bg-gray-800 overflow-hidden">
+                <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Chilly" alt="avatar">
+            </div>
+            <div>
+                <h2 id="user-name" class="font-bold text-lg leading-tight">User</h2>
+                <p class="text-purple-400 font-extrabold text-sm">টাকা <span id="balance">0.00</span></p>
+            </div>
+        </div>
+
+        <!-- Main Content Area -->
+        <div id="content" class="flex-1 p-4 overflow-y-auto space-y-6">
+            <!-- Content will be injected here by JS -->
+        </div>
+
+        <!-- Bottom Navigation -->
+        <div class="fixed bottom-0 left-0 right-0 nav-blur border-t border-white/5 p-2 flex justify-around max-w-md mx-auto z-40">
+            <button onclick="showTab('home')" class="nav-item p-2 flex flex-col items-center text-purple-500" id="nav-home">
+                <i data-lucide="home" class="w-6 h-6"></i>
+                <span class="text-[10px] mt-1 font-bold">Home</span>
+            </button>
+            <button onclick="showTab('earn')" class="nav-item p-2 flex flex-col items-center text-gray-400" id="nav-earn">
+                <i data-lucide="play-circle" class="w-6 h-6"></i>
+                <span class="text-[10px] mt-1 font-bold">Earn</span>
+            </button>
+            <button onclick="showTab('wallet')" class="nav-item p-2 flex flex-col items-center text-gray-400" id="nav-wallet">
+                <i data-lucide="wallet" class="w-6 h-6"></i>
+                <span class="text-[10px] mt-1 font-bold">Wallet</span>
+            </button>
+            <button onclick="showTab('profile')" class="nav-item p-2 flex flex-col items-center text-gray-400" id="nav-profile">
+                <i data-lucide="user" class="w-6 h-6"></i>
+                <span class="text-[10px] mt-1 font-bold">Profile</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Ad Overlay -->
+    <div id="ad-overlay" class="fixed inset-0 bg-black/95 z-50 hidden flex flex-col items-center justify-center p-6 text-center">
+        <div class="text-7xl font-black text-purple-500 mb-4" id="ad-timer">15</div>
+        <h3 class="text-2xl font-bold mb-2">Watching Ad...</h3>
+        <p class="text-gray-400 mb-8">Please wait for the timer to finish to claim your reward.</p>
+        <button id="ad-close-btn" onclick="finishAd()" class="hidden bg-white text-black px-10 py-4 rounded-full font-black shadow-xl">CLAIM REWARD</button>
+    </div>
+
+    <script>
+        // State Management
+        let state = {
+            points: parseFloat(localStorage.getItem('chilly_points')) || 0,
+            streak: parseInt(localStorage.getItem('chilly_streak')) || 0,
+            user: { first_name: 'User', username: 'user' },
+            activeTab: 'home'
+        };
+
+        // Initialize Telegram
+        if (window.Telegram && window.Telegram.WebApp) {
+            const tg = window.Telegram.WebApp;
+            tg.ready();
+            tg.expand();
+            if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
+                state.user = tg.initDataUnsafe.user;
+                document.getElementById('user-name').innerText = state.user.first_name;
+                document.getElementById('user-avatar').innerHTML = `<img src="https://api.dicebear.com/7.x/avataaars/svg?seed=${state.user.username}" alt="avatar">`;
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('balance').innerText = state.points.toFixed(2);
+            renderTab();
+            lucide.createIcons();
+        }
+
+        function showTab(tab) {
+            state.activeTab = tab;
+            // Update Nav Icons Color
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.replace('text-purple-500', 'text-gray-400'));
+            document.getElementById(`nav-${tab}`).classList.replace('text-gray-400', 'text-purple-500');
+            updateUI();
+        }
+
+        function renderTab() {
+            const container = document.getElementById('content');
+            if (state.activeTab === 'home') {
+                container.innerHTML = `
+                    <div class="card-bg p-6 rounded-3xl space-y-4">
+                        <div class="flex justify-between items-center">
+                            <h3 class="font-bold text-lg">Daily Check-in</h3>
+                            <span class="text-xs bg-purple-500/20 text-purple-400 px-3 py-1 rounded-full font-bold">Day ${state.streak}/7</span>
+                        </div>
+                        <button onclick="handleCheckIn()" class="w-full btn-primary py-4 rounded-2xl font-black shadow-lg">CLAIM DAILY BONUS</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="btn-primary p-6 rounded-3xl shadow-xl">
+                            <p class="text-[10px] uppercase font-bold opacity-80 tracking-widest">Balance</p>
+                            <h4 class="text-2xl font-black">টাকা ${state.points.toFixed(2)}</h4>
+                        </div>
+                        <div class="card-bg p-6 rounded-3xl">
+                            <p class="text-[10px] uppercase font-bold opacity-50 tracking-widest">Referrals</p>
+                            <h4 class="text-2xl font-black">0</h4>
+                        </div>
+                    </div>
+                `;
+            } else if (state.activeTab === 'earn') {
+                container.innerHTML = `
+                    <div class="text-center space-y-6 pt-10">
+                        <div class="w-24 h-24 bg-purple-500/10 rounded-full flex items-center justify-center mx-auto">
+                            <i data-lucide="play" class="w-10 h-10 text-purple-500 fill-current"></i>
+                        </div>
+                        <h2 class="text-3xl font-black">Earn Money</h2>
+                        <p class="text-gray-400 text-sm">Watch a short video ad to earn 0.25 টাকা instantly.</p>
+                        <button onclick="startAd()" class="w-full btn-primary py-5 rounded-3xl font-black text-lg shadow-2xl shadow-purple-500/30">WATCH AD & EARN</button>
+                    </div>
+                `;
+            } else if (state.activeTab === 'wallet') {
+                container.innerHTML = `
+                    <div class="btn-primary p-8 rounded-[40px] text-center shadow-2xl">
+                        <p class="text-xs uppercase font-bold opacity-70 tracking-widest mb-2">Total Balance</p>
+                        <h2 class="text-5xl font-black">টাকা ${state.points.toFixed(2)}</h2>
+                        <p class="text-[10px] opacity-50 mt-3 font-bold">MINIMUM WITHDRAWAL: 3750 টাকা</p>
+                    </div>
+                    <div class="card-bg p-6 rounded-3xl space-y-4">
+                        <h3 class="font-bold">Withdrawal Form</h3>
+                        <input type="number" id="w-amount" placeholder="Amount (Min 3750)" class="w-full bg-gray-800/50 p-4 rounded-2xl text-sm outline-none border border-white/5">
+                        <input type="text" id="w-address" placeholder="Bkash/Nagad Number" class="w-full bg-gray-800/50 p-4 rounded-2xl text-sm outline-none border border-white/5">
+                        <button onclick="alert('Minimum withdrawal 3750 টাকা')" class="w-full bg-white text-black py-4 rounded-2xl font-black">SUBMIT REQUEST</button>
+                    </div>
+                `;
+            } else if (state.activeTab === 'profile') {
+                container.innerHTML = `
+                    <div class="card-bg p-8 rounded-[40px] flex flex-col items-center text-center">
+                        <div class="w-28 h-28 rounded-full border-4 border-purple-500 p-1 mb-4">
+                            <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=${state.user.username}" class="rounded-full bg-gray-800">
+                        </div>
+                        <h3 class="text-2xl font-black">${state.user.first_name}</h3>
+                        <p class="text-gray-500 text-sm mb-8">@${state.user.username}</p>
+                        <div class="w-full border-t border-white/5 pt-6 space-y-4">
+                            <div class="flex justify-between text-sm"><span class="text-gray-400">Status</span><span class="text-green-400 font-bold">Active</span></div>
+                            <div class="flex justify-between text-sm"><span class="text-gray-400">Total Earned</span><span class="font-bold">টাকা ${state.points.toFixed(2)}</span></div>
+                        </div>
+                        <div class="mt-10 text-[10px] uppercase tracking-widest text-gray-600 font-bold">© Chilly 🌶️ Earning 2026</div>
+                    </div>
+                `;
+            }
+        }
+
+        // Ad Logic
+        let timerInterval;
+        function startAd() {
+            document.getElementById('ad-overlay').classList.remove('hidden');
+            document.getElementById('ad-close-btn').classList.add('hidden');
+            let timeLeft = 15;
+            document.getElementById('ad-timer').innerText = timeLeft;
+            
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                document.getElementById('ad-timer').innerText = timeLeft;
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    document.getElementById('ad-close-btn').classList.remove('hidden');
+                }
+            }, 1000);
+        }
+
+        function finishAd() {
+            if (window.show_10663163) {
+                window.show_10663163().then(() => {
+                    addPoints(0.25);
+                    document.getElementById('ad-overlay').classList.add('hidden');
+                }).catch(() => {
+                    addPoints(0.25);
+                    document.getElementById('ad-overlay').classList.add('hidden');
+                });
+            } else {
+                addPoints(0.25);
+                document.getElementById('ad-overlay').classList.add('hidden');
+            }
+        }
+
+        function addPoints(amt) {
+            state.points += amt;
+            localStorage.setItem('chilly_points', state.points);
+            updateUI();
+        }
+
+        function handleCheckIn() {
+            const today = new Date().toDateString();
+            if (localStorage.getItem('last_check_in') === today) {
+                alert("Already claimed today!");
+                return;
+            }
+            state.streak = (state.streak % 7) + 1;
+            localStorage.setItem('chilly_streak', state.streak);
+            localStorage.setItem('last_check_in', today);
+            addPoints(1.00);
+            alert("Daily Bonus Claimed! +1.00 টাকা");
+        }
+
+        // Initial Render
+        updateUI();
+    </script>
+</body>
+</html>
